@@ -13,6 +13,7 @@ import { HttpClient } from '@actions/http-client';
 import * as io from '@actions/io';
 import colors from 'ansi-colors';
 import yaml from 'js-yaml';
+import execQuiet from './execQuiet.js';
 import checkPackageName from './packageChecker.js';
 import buildRoutes from './routes.js';
 
@@ -116,21 +117,19 @@ const prepareProject = async (options) => {
     mountPath,
     verbose,
   } = options;
-  const cmdOptions = { silent: !verbose };
-
   const projectImageName = `hexletprojects/${projectMember.project.image_name}:latest`;
   await io.mkdirP(projectSourcePath);
   const pullCmd = `docker pull ${projectImageName}`;
-  await exec.exec(pullCmd, null, cmdOptions);
+  await execQuiet(pullCmd, null, { verbose });
   // NOTE: the code directory remove from the container,
   // since it was created under the rights of root.
   // await io.rmRF(codePath); - deletes a directory with the rights of the current user
   const copyCmd = `docker run -v ${mountPath}:/mnt ${projectImageName} bash -c "cp -r /project/. /mnt/source && rm -rf /mnt/source/code"`;
-  await exec.exec(copyCmd, null, cmdOptions);
+  await execQuiet(copyCmd, null, { verbose });
   await io.mkdirP(codePath);
   await io.cp(`${projectPath}/.`, codePath, { recursive: true });
-  await exec.exec('docker', ['build', '--cache-from', projectImageName, '.'], {
-    ...cmdOptions,
+  await execQuiet('docker', ['build', '--cache-from', projectImageName, '.'], {
+    verbose,
     cwd: projectSourcePath,
   });
 };
@@ -202,7 +201,17 @@ export const runTests = async (params) => {
     projectSourcePath,
   };
 
-  await core.group('Preparing', () => prepareProject(options));
+  try {
+    await core.group('Preparing', () => prepareProject(options));
+  } catch (err) {
+    // NOTE: Preparing runs silent, and its failure used to read as failed tests.
+    // The output goes after the group so that the log shows it unfolded.
+    if (err.output) {
+      core.error('Preparing the project image failed, its output is below.');
+      core.info(err.output);
+    }
+    throw err;
+  }
   await check(options);
 };
 
