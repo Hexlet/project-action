@@ -141,20 +141,20 @@ const check = async ({ projectSourcePath, codePath }) => {
   // docker-compose.override.yml, which switches app to its dev command.
   const composeFile = ['-f', 'docker-compose.yml'];
   // NOTE: Installing dependencies is part of testing the project.
-  await exec.exec(
+  // NOTE: tee keeps the output in the log and hands its tail to the annotation.
+  await execQuiet(
     'docker compose',
     [...composeFile, 'run', '--rm', 'app', 'make', 'setup'],
-    options,
+    { ...options, tee: true },
   );
   // NOTE: The verdict is the exit code of the test service. up would report the
   // exit code of whichever container stopped first, so app and db shut down
   // after successful tests turned a green run red.
   try {
-    await exec.exec(
-      'docker compose',
-      [...composeFile, 'run', '--rm', 'test'],
-      options,
-    );
+    await execQuiet('docker compose', [...composeFile, 'run', '--rm', 'test'], {
+      ...options,
+      tee: true,
+    });
   } catch (err) {
     // NOTE: run attaches to the test container only, so logs of the services it
     // waited for are the only clue left for a failing server project.

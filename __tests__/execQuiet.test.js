@@ -35,3 +35,17 @@ it('leaves the error alone in verbose mode', async () => {
   );
   expect(err.output).toBeUndefined();
 });
+
+it('keeps the output in the log and attaches its tail with tee', async () => {
+  const err = await execQuiet('sh', ['-c', 'echo FAIL test_x; exit 2'], {
+    verbose: true,
+    tee: true,
+  }).catch((e) => e);
+  expect(err.output).toContain('FAIL test_x');
+});
+
+it('does not attach anything to a successful tee run', async () => {
+  await expect(execQuiet('sh', ['-c', 'echo ok'], { tee: true })).resolves.toBe(
+    0,
+  );
+});
