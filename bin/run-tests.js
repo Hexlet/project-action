@@ -6,6 +6,7 @@ import path from 'node:path';
 import * as core from '@actions/core';
 import cleanStack from 'clean-stack';
 
+import { failureMessage } from '../src/failureTail.js';
 import { runTests } from '../src/index.js';
 
 core.exportVariable('COMPOSE_DOCKER_CLI_BUILD', 1);
@@ -33,9 +34,9 @@ const params = {
 try {
   await runTests(params);
 } catch (e) {
-  core.error(
-    'The tests have failed. Examine what they have to say. Inhale deeply. Exhale. Fix the code.',
-  );
+  // NOTE: the annotation is what the student reads first, so it carries the tail
+  // of the output of the failed step (setup, test or image build).
+  core.error(failureMessage(e.output));
   // NOTE: бектрейс экшена пользователям не нужен
   if (!verbose) {
     e.stack = cleanStack(e.stack);
